@@ -14,7 +14,10 @@ st.set_page_config(
 # ========================================================================= #
 # CONFIGURAÇÕES DO EVENTO (EDITE A SENHA E OS JURADOS AQUI)
 # ========================================================================= #
-SENHA_APURACAO = "purao2026"
+SENHA_APURACAO = "purao2026"       # Acesso à aba Apuração Oficial
+SENHA_EXCLUIR_VOTO = "excluir2026"  # Exclusão de voto específico
+SENHA_BAIXAR_PLANILHA = "baixar2026"  # Download da planilha oficial
+SENHA_LIMPAR_NOTAS = "limpar2026"  # Limpeza de todas as notas
 
 JURADOS_OFICIAIS = [
     "Jurado(a) 01 — Nome Completo",
@@ -35,7 +38,7 @@ MODELOS_OFICIAIS = [
 ]
 
 ETAPAS_DESFILE = {
-    "Traje de banho": (
+    "Apresentação": (
         "Avalia condicionamento físico, confiança, fluidez na caminhada "
         "e postura corporal na passarela."
     ),
@@ -367,27 +370,18 @@ with aba_apuracao:
                 ranking.index = ranking.index + 1
 
                 st.divider()
-                col_graf, col_tab = st.columns([1, 1.3], gap="large")
-
-                with col_graf:
-                    st.subheader("📊 Comparativo de Notas")
-                    st.bar_chart(
-                        ranking.set_index("modelo")["nota_final"]
-                    )
-
-                with col_tab:
-                    st.subheader("📋 Classificação Geral")
-                    st.dataframe(
-                        ranking.style.format(
-                            {
-                                "media_criatividade": "{:.2f}",
-                                "media_caimento": "{:.2f}",
-                                "media_passarela": "{:.2f}",
-                                "nota_final": "{:.2f}",
-                            }
-                        ),
-                        use_container_width=True,
-                    )
+                st.subheader("📋 Classificação Geral")
+                st.dataframe(
+                    ranking.style.format(
+                        {
+                            "media_criatividade": "{:.2f}",
+                            "media_caimento": "{:.2f}",
+                            "media_passarela": "{:.2f}",
+                            "nota_final": "{:.2f}",
+                        }
+                    ),
+                    use_container_width=True,
+                )
 
             st.divider()
             st.subheader("🕵️ Auditoria de Votos por Jurado")
@@ -472,55 +466,85 @@ with aba_apuracao:
                     idx_escolhido is not None
                     and idx_escolhido in df_votos.index
                 ):
+                    senha_exclusao = st.text_input(
+                        "Senha da comissão para excluir este voto:",
+                        type="password",
+                        key=f"senha_exclusao_{len(df_votos)}",
+                    )
+
                     if st.button(
                         "🗑️ Excluir voto selecionado",
                         key=f"btn_excluir_{len(df_votos)}",
                     ):
-                        df_sem_voto = (
-                            df_votos.drop(index=idx_escolhido)
-                            .reset_index(drop=True)
-                        )
-                        df_sem_voto.to_csv(
-                            ARQUIVO_VOTOS,
-                            index=False,
-                            encoding="utf-8-sig",
-                        )
-                        st.success("Voto removido!")
-                        st.rerun()
+                        if senha_exclusao != SENHA_EXCLUIR_VOTO:
+                            st.error("Senha incorreta. O voto não foi excluído.")
+                        else:
+                            df_sem_voto = (
+                                df_votos.drop(index=idx_escolhido)
+                                .reset_index(drop=True)
+                            )
+                            df_sem_voto.to_csv(
+                                ARQUIVO_VOTOS,
+                                index=False,
+                                encoding="utf-8-sig",
+                            )
+                            st.success("Voto removido com autorização.")
+                            st.rerun()
 
             st.divider()
-            col_btn1, col_btn2 = st.columns(2)
+            with st.expander("🔐 Operações da Comissão (clique para exibir)", expanded=False):
 
-            with col_btn1:
-                st.download_button(
-                    label="📥 Baixar Planilha Oficial (.CSV)",
-                    data=df_votos.to_csv(
-                        index=False,
-                        encoding="utf-8-sig",
-                    ).encode("utf-8-sig"),
-                    file_name="apuracao_purao_interior.csv",
-                    mime="text/csv",
-                    use_container_width=True,
-                    key="btn_download_csv",
+                st.markdown("#### 📥 Baixar planilha oficial")
+                senha_download = st.text_input(
+                    "Digite a senha para liberar o download da planilha:",
+                    type="password",
+                    key="senha_download_oficial",
                 )
 
-            with col_btn2:
+                if senha_download == SENHA_BAIXAR_PLANILHA:
+                    st.download_button(
+                        label="📥 Baixar Planilha Oficial (.CSV)",
+                        data=df_votos.to_csv(
+                            index=False,
+                            encoding="utf-8-sig",
+                        ).encode("utf-8-sig"),
+                        file_name="apuracao_purao_interior.csv",
+                        mime="text/csv",
+                        use_container_width=True,
+                        key="btn_download_csv",
+                    )
+                else:
+                    st.info("Informe a senha correta para liberar o download.")
+
+                st.divider()
+                st.markdown("#### 🗑️ Limpeza de todas as notas")
+
                 confirmar_limpeza = st.checkbox(
-                    "Confirmar limpeza de todas as notas",
+                    "Confirmo que desejo apagar permanentemente todas as notas.",
                     key="chk_limpar_notas",
                 )
+                senha_limpeza = st.text_input(
+                    "Digite a senha da comissão para confirmar a limpeza:",
+                    type="password",
+                    key="senha_limpeza_notas",
+                )
 
-            if st.button(
-                "🗑️ Limpar Notas",
-                type="primary",
-                disabled=not confirmar_limpeza,
-                use_container_width=True,
-                key="btn_limpar_tudo",
-            ):
-                if ARQUIVO_VOTOS.exists():
-                    ARQUIVO_VOTOS.unlink()
-                st.rerun()
-
+                if st.button(
+                    "🗑️ Limpar Todas as Notas",
+                    type="primary",
+                    disabled=not confirmar_limpeza,
+                    use_container_width=True,
+                    key="btn_limpar_tudo",
+                ):
+                    if senha_limpeza != SENHA_LIMPAR_NOTAS:
+                        st.error("Senha incorreta. Todas as notas foram mantidas.")
+                    elif not confirmar_limpeza:
+                        st.warning("Marque a confirmação antes de limpar as notas.")
+                    else:
+                        if ARQUIVO_VOTOS.exists():
+                            ARQUIVO_VOTOS.unlink()
+                        st.success("Todas as notas foram removidas.")
+                        st.rerun()
 
 # ========================================================================= #
 # ABA 3: PÓDIO OFICIAL (ACESSO PROTEGIDO)
@@ -608,4 +632,10 @@ with aba_podio:
                         {"nota_final": "{:.2f}"}
                     ),
                     use_container_width=True,
+                )
+
+                st.divider()
+                st.subheader("📊 Comparativo de Notas")
+                st.bar_chart(
+                    ranking_podio.set_index("modelo")["nota_final"]
                 )
