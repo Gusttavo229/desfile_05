@@ -611,7 +611,7 @@ with aba_apuracao:
                         st.error("Senha incorreta.")
 
     else:
-        col_titulo, col_atualizar, col_sair = st.columns([3.5, 1, 0.8])
+        col_titulo, col_atualizar = st.columns([4.3, 1])
 
         with col_titulo:
             cabecalho_secao(
@@ -626,16 +626,6 @@ with aba_apuracao:
                 use_container_width=True,
                 key="btn_atualizar_apuracao",
             ):
-                st.rerun()
-
-        with col_sair:
-            st.write("")
-            if st.button(
-                "Bloquear",
-                use_container_width=True,
-                key="btn_bloquear_apuracao",
-            ):
-                st.session_state.apuracao_liberada = False
                 st.rerun()
 
         df_votos = carregar_votos()
